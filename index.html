@@ -1770,6 +1770,7 @@ input[type=range].range{appearance:none;flex:1;margin:0;height:28px;cursor:point
 
 <div id="modalRoot"></div>
 <input type="file" id="bookFiles" multiple accept=".pdf,application/pdf" hidden>
+<input type="file" id="bookFolder" webkitdirectory multiple hidden>
 <input type="file" id="readerDirInput" webkitdirectory multiple accept="application/pdf,.pdf" class="sr-only" tabindex="-1" aria-hidden="true">
 <div class="toast-root" id="toastRoot" aria-live="polite"></div>
 
@@ -17070,9 +17071,11 @@ function readerAccessHTML() {
     return `<span class="reader-access"><i></i>本地书库已连接</span>
       <div class="reader-access-sub">已识别 ${n} / ${BOOKS.length} 本 PDF</div>`;
   }
-  return `<span id="shelfCount" class="reader-access">可用 ${BookStore.loadedCount()} / ${BOOKS.length} 本</span>
-    <button class="btn btn-primary" data-action="import-books">导入 PDF</button>
-    <button class="btn btn-soft" data-action="reader-pick-folder">选择文件夹</button>
+  if (BookStore.importing) return `<span id="shelfCount" role="status">${BookStore.importing}</span>`;
+  const folder = 'webkitdirectory' in document.getElementById('bookFolder');
+  return `<span id="shelfCount" class="reader-access">离线 ${BookStore.cached.size} / ${BOOKS.length} 本</span>
+    ${folder ? '<button class="btn btn-primary" data-action="import-folder">导入文件夹</button>' : ''}
+    <button class="btn ${folder ? 'btn-soft' : 'btn-primary'}" data-action="import-books">导入 PDF</button>
     <button class="btn btn-soft" data-action="shelf-manage">离线管理</button>
 `;
 }
@@ -17110,7 +17113,6 @@ function viewReader() {
       ${books.length ? books.map(bookCardHTML).join('') : `<div class="reader-empty">这个筛选组合下没有教材，换一个科目或类型看看。</div>`}
     </div>
 
-    <p class="section-sub">导入的 PDF 仅保存在本机。选择文件夹可临时阅读。</p>
   </div>`;
 }
 function dashReadingHTML() {
@@ -17150,6 +17152,7 @@ const BookStore = {
   fileHandles: new Map(),
   files: new Map(),
   cached: new Set(),
+  importing: '',
   folderName: '',
   folderLoaded: false,
   pendingBook: null,
@@ -17324,6 +17327,7 @@ async function getBookSource(book) {
     }
     return { kind: 'url', url: entry.url, size: entry.size, name: book.file };
   }
+  if (BookStore.cached.has(book.file)) return {kind:'file', file:await libraryRead('books',book.file), name:book.file};
   if (BookStore.fileHandles.has(book.file)) {
     const fh = BookStore.fileHandles.get(book.file);
     return { kind: 'file', file: await fh.getFile(), name: book.file };
@@ -17331,7 +17335,6 @@ async function getBookSource(book) {
   if (BookStore.files.has(book.file)) {
     return { kind: 'file', file: BookStore.files.get(book.file), name: book.file };
   }
-  if (BookStore.cached.has(book.file)) return {kind:'file', file:await libraryRead('books',book.file), name:book.file};
   const err = new Error('need-pick');
   err.code = 'need-pick';
   throw err;
@@ -17657,6 +17660,8 @@ function readerOverlayHTML(book) {
         <button class="r-btn" id="rZoomLbl" data-action="reader-options" title="阅读设置">100%</button>
       </div>
       <div class="r-actions">
+        <button type="button" class="r-btn text-command" data-action="reader-copy">复制</button>
+        <button type="button" class="r-btn text-command" data-action="reader-end-select">完成</button>
         ${readerButton('bookmark','书签','bookmark','rBookmark')}
         ${readerButton('notes-toggle','批注','pen-line','rNotesBtn','aria-pressed="false"')}
         ${readerButton('immersive-toggle','沉浸阅读','maximize','rImmersiveBtn')}
@@ -17800,7 +17805,7 @@ function mountReader(book, source, opts) {
     noteMode: false, noteTool: Object.hasOwn(inkTools, readerPrefs.tool) ? readerPrefs.tool : 'pen', noteColors: readerPrefs.colors || {}, noteSizes: readerPrefs.sizes || {},
     opacity: readerPrefs.opacity || {}, touches:new Map(), failed:new Set(),
     noteStroke: null, noteHoldTimer: null, noteErase: null, noteEditor: null, noteUndo: [], noteRedo: [],
-    penLastAt: 0, touchScroll: null, touchRaf: 0
+    touchScroll: null, touchRaf: 0
   };
   document.querySelector('.app').inert = true;
   setupReaderGestures(R);
@@ -17814,7 +17819,6 @@ function mountReader(book, source, opts) {
   overlay.addEventListener('pointermove', onReaderNotePointerMove);
   overlay.addEventListener('pointerup', onReaderNotePointerUp);
   overlay.addEventListener('pointercancel', onReaderNotePointerUp);
-  overlay.addEventListener('touchstart', readerNoteTouchGuard, { passive: false });
   overlay.addEventListener('contextmenu', readerNoteCtxGuard);
   overlay.addEventListener('selectstart', readerNoteSelectGuard);
   const rneText = overlay.querySelector('#rneText');
@@ -19687,6 +19691,11 @@ function readerNoteSnapStraight(st) {
   const last = st.lastP || [pts[pts.length - 2], pts[pts.length - 1]];
   const dx = (last[0] - sx) * w, dy = (last[1] - sy) * h;
   if (Math.hypot(dx, dy) < READER_NOTE_STRAIGHT_MIN_PX) return false;
+  // 写字时停顿也会触发计时器，只有原本接近直线的笔画才吸附。
+  const limit = Math.min(6, Math.max(3, Math.hypot(dx,dy)*.02));
+  for (let i=2; i<pts.length-2; i+=2) {
+    if (readerPointSegDist((pts[i]-sx)*w,(pts[i+1]-sy)*h,0,0,dx,dy)>limit) return false;
+  }
   // 荧光笔吸附水平/垂直（与页面文字行平行）；画笔吸附到最近的 45° 方向，让多条线保持平行
   const step = st.ann.tool === 'marker' ? Math.PI / 2 : Math.PI / 4;
   const q = Math.round(Math.atan2(dy, dx) / step) * step;
@@ -19717,20 +19726,11 @@ function readerNoteUpdateStraight(st, p) {
   previewInk(st);
   return true;
 }
-// iPad Safari：手指/手掌在页面上久放会触发系统长按选词，还会让 Safari 吞掉 Pencil 的 pointer 事件。
-// 笔记模式（非“浏览”工具）下对页面区域直接取消 touchstart 默认手势，并拦截长按菜单与选词事件。
 function readerNoteGuardActive() {
   return !!(R && R.noteMode);
 }
 function readerNoteGuardEditable(t) {
   return !!(t && t.closest && t.closest('#rNoteEditor, .r-note-pin, input, textarea, select, [contenteditable="true"]'));
-}
-function readerNoteTouchGuard(e) {
-  if (!readerNoteGuardActive()) return;
-  const t = e.target;
-  if (!t || !t.closest || !t.closest('.r-page')) return;
-  if (readerNoteGuardEditable(t)) return;
-  if (e.cancelable) e.preventDefault();
 }
 function readerNoteCtxGuard(e) {
   if (!readerNoteGuardActive()) return;
@@ -22264,12 +22264,16 @@ function handleAction(action, el) {
       RUI.cat = el.dataset.cat || 'all';
       render({ keepScroll: true });
       break;
+    case 'import-folder':
+      BookStore.pendingBook = null;
+      document.getElementById('bookFolder').click(); break;
     case 'import-books':
       BookStore.pendingBook = null;
       document.getElementById('bookFiles').click(); break;
     case 'shelf-manage': manageShelf().catch(readerFailure); break;
     case 'remove-offline': removeBook(el.dataset.id).catch(readerFailure); break;
     case 'reader-pick-folder':
+      closeModal();
       pickFolderAndRender();
       break;
     default:
@@ -22332,8 +22336,8 @@ function bindEvents() {
     } else if (t.id === 'importFile') {
       handleImportFile(t.files && t.files[0]);
       t.value = '';
-    } else if (t.id === 'bookFiles') {
-      importBooks([...t.files]).catch(readerFailure);
+    } else if (t.id === 'bookFiles' || t.id === 'bookFolder') {
+      importBooks([...t.files], t.id === 'bookFolder').catch(readerFailure);
       t.value = '';
     } else if (t.id === 'readerDirInput') {
       handleReaderDirInput(t);

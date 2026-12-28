@@ -37,6 +37,7 @@ function sizeReader(r) {
   let bottom = 6;
   r.left = (slot-w)/2;
   r.pagesEl.classList.toggle('horizontal',r.layout==='horizontal');
+  r.scrollEl.classList.toggle('turn-pages',r.layout==='horizontal');
   r.pagesEl.style.width = slot+'px';
   r.pageEls.forEach((el,i)=>{
     const h = w/r.aspects[i];
@@ -188,10 +189,17 @@ async function renderTextLayer(r,n) {
     rec.text = pdfjsLib.renderTextLayer({textContentSource:tc,container:layer,viewport:rec.page.getViewport({scale})});
     await rec.text.promise;
   } else {
+    layer.classList.add('ocr');
+    const measure = document.createElement('canvas').getContext('2d');
+    const family = getComputedStyle(host).fontFamily;
     for (const line of readerOcrPageLines(r.book.id,n)) {
       const span = document.createElement('span');
       span.textContent = line.text;
-      span.style.cssText = `left:${100*line.x0}%;top:${100*line.y}%;font-size:${(line.x1-line.x0)*r.pageWidth/line.text.length}px;transform:translateY(-50%)`;
+      const width = (line.x1-line.x0)*r.pageWidth;
+      const size = rClamp(width/line.text.length,r.pageWidth*.014,r.pageWidth*.035);
+      measure.font = `${size}px ${family}`;
+      const stretch = width/measure.measureText(line.text).width;
+      span.style.cssText = `left:${100*line.x0}%;top:${100*line.y}%;font-size:${size}px;transform:translateY(-50%) scaleX(${stretch})`;
       layer.append(span);
     }
     if (!layer.childElementCount && n===r.currentPage) showToast('本页没有可选文字');
@@ -199,14 +207,28 @@ async function renderTextLayer(r,n) {
 }
 
 function setupReaderGestures(r) {
+  r.overlay.querySelector('[data-action="reader-copy"]').addEventListener('mousedown', e=>e.preventDefault());
   r.overlay.addEventListener('pointerdown', e=>{
     if (!e.target.closest('.brush-picker')) r.overlay.querySelector('.brush-picker')?.removeAttribute('open');
     if (!e.target.closest('#readerMenu,#rMore,#rZoomLbl')) readerEl('readerMenu').hidden = true;
   });
   r.scrollEl.addEventListener('gesturestart', e=>e.preventDefault());
+  r.scrollEl.addEventListener('touchstart', e=>{
+    // 普通单指交给系统滚动。仅在落笔或接管双指手势时阻止 Safari 接管。
+    if (e.cancelable && (r.noteStroke || r.noteErase || r.noteTap || r.drag ||
+        e.changedTouches[0].touchType==='stylus' && !r.overlay.classList.contains('select-text') ||
+        e.touches.length>1)) e.preventDefault();
+  },{passive:false});
   r.scrollEl.addEventListener('touchmove', e=>{
     if (e.touches.length > 1 && e.cancelable) e.preventDefault();
   },{passive:false});
+  r.scrollEl.addEventListener('click', e=>{
+    const span=e.target.closest('.textLayer span');
+    if (!span || !r.overlay.classList.contains('select-text')) return;
+    const selection=getSelection();
+    if (!selection.isCollapsed && selection.containsNode(span,true)) return;
+    selection.selectAllChildren(span);
+  });
   r.overlay.addEventListener('input', e=>{
     if (e.target.id === 'inkOpacity') {
       r.opacity[r.noteTool] = Number(e.target.value)/100;
@@ -223,11 +245,13 @@ function touchPair(r) {
     d:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
 }
 function startReaderTouch(r,e) {
-  if (performance.now()-r.penLastAt<140 ||
-      r.touches.size>=2 || Math.max(e.width,e.height)>52) return;
+  if (r.touches.size>=2) return;
   r.touches.set(e.pointerId,e);
-  if (e.isTrusted) r.scrollEl.setPointerCapture(e.pointerId);
-  if (r.touches.size===1) return readerTouchScrollStart(e);
+  if (r.touches.size===1) {
+    if (!r.noteMode && r.layout!=='horizontal') return;
+    if (e.isTrusted) r.scrollEl.setPointerCapture(e.pointerId);
+    return readerTouchScrollStart(e);
+  }
   readerTouchScrollEndActive();
   const start = touchPair(r), sc = r.scrollEl;
   let index = r.currentPage-1;
@@ -313,6 +337,13 @@ function readerCommand(action,el) {
       readerSetZoom(1,el.dataset.value);
       if (r.fit==='page') gotoReaderPage(r.currentPage);
       break;
+    case 'reader-copy': {
+      const text=getSelection().toString().trim();
+      if (!text) return showToast('轻点文字或长按选取后复制');
+      navigator.clipboard.writeText(text).then(()=>showToast('已复制'),readerFailure);
+      break;
+    }
+    case 'reader-end-select':
     case 'reader-select':
       if (r.noteMode) toggleReaderNoteMode(false);
       if (r.overlay.classList.toggle('select-text')) {

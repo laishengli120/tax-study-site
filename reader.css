@@ -12,7 +12,8 @@
 #readerOverlay .r-pagebox{gap:6px;font-size:14px}
 #readerOverlay .r-pagebox input{width:44px;font-size:16px;height:36px}
 #readerOverlay #rZoomLbl{min-width:58px;color:var(--pine)}
-#readerOverlay .r-scroll{touch-action:none;overscroll-behavior:none;scrollbar-width:none;overflow-x:auto}
+#readerOverlay .r-scroll{touch-action:pan-x pan-y;overscroll-behavior:none;scrollbar-width:none;overflow-x:auto}
+#readerOverlay.note-mode .r-scroll,#readerOverlay .r-scroll.turn-pages{touch-action:none}
 .r-scroll::-webkit-scrollbar{display:none}
 #readerOverlay .r-pages{display:block;position:relative;transform-origin:0 0;padding:0;gap:0;min-width:0;overflow:clip}
 #readerOverlay .r-page{position:absolute;border-radius:0;outline:none;contain:layout paint}
@@ -20,8 +21,11 @@
 .ink-selection{position:absolute;z-index:4;outline:0.5px dashed var(--pine);outline-offset:6px;background:#0090ff16;cursor:move;min-width:12px;min-height:12px}
 .retry-page{position:absolute;inset:0;background:white;color:var(--pine)}
 #readerOverlay.select-text .r-scroll{touch-action:pan-x pan-y}
+#readerOverlay:not(.select-text) .text-command,#readerOverlay.select-text :is(#rBookmark,#rNotesBtn,#rImmersiveBtn){display:none}
+#readerOverlay .text-command{color:var(--pine)}
 .textLayer{display:none;line-height:1;overflow:hidden;text-align:initial;forced-color-adjust:none;transform-origin:0 0}
-.select-text .textLayer{display:block;pointer-events:auto;cursor:text}
+.select-text .textLayer{display:block;pointer-events:auto;cursor:text;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+.textLayer.ocr{line-height:1.42}
 .textLayer span,.textLayer br{position:absolute;color:transparent;white-space:pre;transform-origin:0 0;user-select:text;-webkit-user-select:text}
 .textLayer ::selection{color:transparent;background:#0090ff44}
 #readerOverlay .r-note-bar{position:relative;flex-wrap:nowrap;padding:2px 4px;gap:4px;border-color:var(--line);z-index:25}

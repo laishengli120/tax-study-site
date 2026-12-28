@@ -135,15 +135,25 @@ function previewInk(st) {
   });
 }
 function inkPressure(e) {
-  return .48+Math.sqrt(e.pressure || .35)*.86+Math.min(1,Math.hypot(e.tiltX,e.tiltY)/75)*.17;
+  const tilt = Math.min(1,Math.hypot(e.tiltX,e.tiltY)/75);
+  return .36 + Math.sqrt(e.pressure)*.96 + tilt*.08;
 }
 function sampleInk(st,e) {
   const a=st.ann, p=a.pts, box=st.box;
-  const x=readerNoteClamp01((e.clientX-box.left)/box.width);
-  const y=readerNoteClamp01((e.clientY-box.top)/box.height);
-  const sx=p[0],sy=p[1];
+  let x=readerNoteClamp01((e.clientX-box.left)/box.width);
+  let y=readerNoteClamp01((e.clientY-box.top)/box.height);
+  // 图形预览会反复替换 pts，起点必须始终取自落笔事件。
+  const sx=st.x,sy=st.y;
   if (st.snapped) return readerNoteUpdateStraight(st,[x,y]);
-  if (Math.hypot((x-st.lastP[0])*box.width,(y-st.lastP[1])*box.height)<.4) return;
+  const distance=Math.hypot((x-st.lastP[0])*box.width,(y-st.lastP[1])*box.height);
+  if (distance<.25 && e.type!=='pointerup') return;
+  if (distance===0) return;
+  if (a.widths && e.type!=='pointerup') {
+    // 微小位移滤掉笔尖抖动，快速运笔和抬笔时跟随真实坐标。
+    const weight = Math.min(1,.46+distance*.18);
+    x=st.lastP[0]+(x-st.lastP[0])*weight;
+    y=st.lastP[1]+(y-st.lastP[1])*weight;
+  }
   st.lastP=[x,y];
   switch (a.tool) {
     case 'rect': a.pts=[sx,sy,x,sy,x,y,sx,y,sx,sy]; break;
@@ -162,11 +172,9 @@ function sampleInk(st,e) {
         readerNoteScheduleStraightHold();
       }
       if (a.widths) {
-        a.widths.push(.55*a.widths.at(-1)+.45*inkPressure(e));
-        if (p.length>=4) {
-          p[p.length-2]=.15*(p.at(-4)+x)+.7*p.at(-2);
-          p[p.length-1]=.15*(p.at(-3)+y)+.7*p.at(-1);
-        }
+        const prev=a.widths.at(-1);
+        const weight=Math.min(.65,.20+distance*.10);
+        a.widths.push(prev+(inkPressure(e)-prev)*weight);
       }
       p.push(x,y);
   }
@@ -299,14 +307,30 @@ function changeSelection(k,dx=0,dy=0) {
 
 function onReaderNotePointerDown(e) {
   const r=R;
-  if (!r?.ready || e.button!==0 || !e.target.closest('#rScroll') || e.target.closest('button')) return;
+  if (!r?.ready || !e.target.closest('#rScroll') || e.target.closest('button')) return;
+  if (e.pointerType!=='touch' && e.button!==0) return;
   if (r.overlay.classList.contains('select-text')) return;
   const pen=e.pointerType==='pen', touch=e.pointerType==='touch';
-  if (r.noteStroke || r.noteErase || r.noteTap || r.drag || r.pinch) return;
+  const active = r.noteStroke || r.noteErase || r.noteTap || r.drag;
+  if (touch && active?.finger) {
+    // 手指书写时第二指落下，取消本次预览，双指接管平移和缩放。Pencil 不走这里。
+    readerNoteClearHoldTimer();
+    cancelAnimationFrame(active.frame);
+    active.live?.remove();
+    if (r.noteErase?.changed) {
+      readerNotesBook(r.book.id,true).pages[active.page]=active.before;
+      redrawReaderPageAnnotations(active.page);
+      renderReaderPageNotePins(active.page);
+    }
+    if (r.drag) positionSelection(r.selection);
+    r.noteStroke=r.noteErase=r.noteTap=r.drag=null;
+    r.touches.set(active.pointerId,active.finger);
+    return startReaderTouch(r,e);
+  }
+  if (active || r.pinch) return;
   if (touch && (!r.noteMode || !readerPrefs.finger)) return startReaderTouch(r,e);
   if (pen) {
     r.pagesEl.style.removeProperty('--swipe');
-    r.penLastAt=performance.now();
     r.touches.clear();
     if (!r.noteMode) toggleReaderNoteMode(true);
   }
@@ -320,6 +344,7 @@ function onReaderNotePointerDown(e) {
   const page=+pageEl.dataset.page, box=pageEl.getBoundingClientRect();
   const [x,y]=readerNotePointFromEvent(pageEl,e);
   const st={pointerId:e.pointerId,page,pageEl,box,x,y,sx:e.clientX,sy:e.clientY};
+  if (touch) st.finger=e;
   if (e.target.closest('.ink-selection')) { r.drag=st; return; }
   const tool=r.noteTool;
   if (tool==='note') { r.noteTap=st; return; }
@@ -355,8 +380,11 @@ function onReaderNotePointerMove(e) {
   } else if (r.noteErase?.pointerId===id) {
     moveEraser(r.noteErase,readerNotePointFromEvent(r.noteErase.pageEl,e));
   } else if (r.noteStroke?.pointerId===id) {
-    const samples=e.getCoalescedEvents?.();
-    for (const sample of samples?.length?samples:[e]) sampleInk(r.noteStroke,sample);
+    const st = r.noteStroke;
+    const samples = ['pen','ball','marker','lasso'].includes(st.ann.tool) && e.getCoalescedEvents?.();
+    if (samples?.length) {
+      for (const sample of samples) sampleInk(st,sample);
+    } else sampleInk(st,e);
     e.preventDefault();
   }
 }
@@ -364,7 +392,6 @@ function onReaderNotePointerUp(e) {
   const r=R;
   if (!r) return;
   const id=e.pointerId;
-  if (e.pointerType==='pen') r.penLastAt=performance.now();
   if (r.touches.has(id)) return endReaderTouch(r,e);
   const up=e.type==='pointerup';
   if (r.drag?.pointerId===id) {
@@ -390,6 +417,7 @@ function onReaderNotePointerUp(e) {
     r.noteStroke=null;
     if (st.ann.tool==='lasso') return selectInk(st);
     if (!up && st.ann.pts.length===2) return;
+    if (['ellipse','rect','line','underline'].includes(st.ann.tool) && st.ann.pts.length===2) return;
     readerNotesEnsurePage(r.book.id,st.page).push(st.ann);
     pushReaderNoteHistory({type:'addInk',page:st.page,ann:st.ann});
     const canvas=st.pageEl.querySelector('.r-anno');

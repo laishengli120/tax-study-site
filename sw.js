@@ -1,4 +1,4 @@
-const version = 'tax-study-shell-01';
+const version = 'tax-study-shell-02';
 const assets = ['./','./reader.css','./reader.js','./library.js','./icons.js','./ink.js',
   './manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png','./pdf-lib.min.js'];
 self.addEventListener('install', event=>{

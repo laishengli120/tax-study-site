@@ -79,28 +79,42 @@ function flushReaderNotesSave(page) {
   if (R.outlineOpen) refreshReaderOutlineNotes();
 }
 
-async function importBooks(files) {
-  let count = 0;
+async function importBooks(files, folder) {
+  if (BookStore.importing) return showToast(BookStore.importing);
   const pending = BookStore.pendingBook;
+  const opts = BookStore.pendingOpts;
   BookStore.pendingBook = null;
-  for (const file of files) {
-    const name = file.name.normalize('NFC');
-    if (!BOOKS.some(b => b.file === name)) continue;
-    const header = await file.slice(0,1024).text();
-    if (!header.includes('%PDF-')) throw Error(name + ' 不是有效的 PDF');
-    showToast('正在导入 ' + name);
-    await libraryWrite('books', store => store.put(file.slice(0,file.size,'application/pdf'), name));
-    BookStore.cached.add(name);
-    BookStore.folderLoaded = true;
-    count++;
+  const byName = new Map(files.map(file=>[file.name.normalize('NFC'),file]));
+  const matched = BOOKS.filter(book=>byName.has(book.file));
+  if (!matched.length) return showToast(pending ? '请选择 ' + BOOK_MAP.get(pending).file : '未找到与书架同名的 PDF',5000);
+  const batch = folder || files.length > 1;
+  const queue = matched.filter(book=>!batch || !BookStore.cached.has(book.file));
+  if (!queue.length) return showToast(`匹配的 ${matched.length} 本教材已全部离线保存`);
+  let saved = 0;
+  BookStore.importing = `正在保存 0 / ${queue.length} 本`;
+  if (getViewFromHash()==='reader' && !R) render({keepScroll:true});
+  try {
+    // 每本单独提交，重新选择同一目录时只补齐尚未保存的书。
+    for (const {file:name} of queue) {
+      const file = byName.get(name);
+      const header = await file.slice(0,1024).text();
+      if (!header.includes('%PDF-')) throw Error(name + ' 不是有效的 PDF');
+      await libraryWrite('books', store => store.put(file.slice(0,file.size,'application/pdf'), name));
+      BookStore.cached.add(name);
+      BookStore.importing = `正在保存 ${++saved} / ${queue.length} 本`;
+      const status = document.getElementById('shelfCount');
+      if (status) status.textContent = BookStore.importing;
+    }
+  } finally {
+    BookStore.importing = '';
+    if (getViewFromHash()==='reader' && !R) render({keepScroll:true});
   }
-  if (getViewFromHash() === 'reader') render({keepScroll:true});
   if (pending && BookStore.hasFile(BOOK_MAP.get(pending).file)) {
-    await openReaderBook(pending, BookStore.pendingOpts);
+    await openReaderBook(pending, opts);
   } else if (pending) {
     showToast('请选择 ' + BOOK_MAP.get(pending).file, 5000);
   } else {
-    showToast(`已导入 ${count} 本${count < files.length ? '，其余文件名与书架不匹配' : ''}`, 4000);
+    showToast(`已保存 ${saved} 本，离线教材 ${BookStore.cached.size} / ${BOOKS.length} 本`, 4000);
   }
 }
 
@@ -108,12 +122,16 @@ async function manageShelf() {
   const space = await navigator.storage?.estimate?.();
   const mb = bytes => Math.round(bytes / 1048576).toLocaleString() + ' MB';
   const books = BOOKS.filter(b => BookStore.cached.has(b.file));
+  // WebKit 的网站用量估算可能漏掉 IndexedDB 中的 PDF，只读 Blob 大小，不展开文件。
+  const sizes = await Promise.all(books.map(async b => (await libraryRead('books',b.file)).size));
+  const total = sizes.reduce((sum,size)=>sum+size,0);
   const installed = !!navigator.serviceWorker?.controller && !!await caches.match(new URL('./',location.href));
   modalOpen='shelf';
   openModal(modalHead('离线管理', (installed ? '应用已缓存' : '应用尚未缓存') +
-    (space?.quota ? `　本站已用 ${mb(space.usage)} / ${mb(space.quota)}` : '')) +
+    `　教材 ${mb(total)}` + (space?.quota ? `　网站配额 ${mb(space.quota)}` : '')) +
     `<div class="offline-books">${books.map(b => `<div><span>${esc(b.file)}</span><button class="btn" data-action="remove-offline" data-id="${b.id}">移除</button></div>`).join('') || '用「导入 PDF」保存离线教材'}</div>
-    <button class="btn btn-soft" data-action="export-data">备份进度与笔记</button>`);
+    <button class="btn btn-soft" data-action="export-data">备份进度与笔记</button>
+    <button class="btn btn-soft" data-action="reader-pick-folder">临时打开文件夹</button>`);
 }
 
 async function removeBook(id) {
