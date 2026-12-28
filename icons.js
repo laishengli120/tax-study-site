@@ -1,0 +1,30 @@
+/* Lucide, ISC. See THIRD-PARTY.txt */
+const readerIcons = {
+  "pen-tool": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"m18 13-.654-4.736a4 4 0 0 0-2.756-3.266l-9.163-2.9a2 2 0 0 0-2.017.493l-.82.819a2 2 0 0 0-.492 2.017l2.9 9.163a4 4 0 0 0 3.266 2.756L13 18\" /> <path d=\"M18.648 12.352a1.205 1.205 0 0 1 1.704 0l1.296 1.296a1.205 1.205 0 0 1 0 1.704l-6.296 6.296a1.205 1.205 0 0 1-1.704 0l-1.296-1.296a1.205 1.205 0 0 1 0-1.704z\" /> <path d=\"m3 3 6.586 6.586\" /> <circle cx=\"11\" cy=\"11\" r=\"2\" /> </svg>",
+  "pen": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> </svg>",
+  "highlighter": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"m9 11-6 6v3h9l3-3\" /> <path d=\"m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4\" /> </svg>",
+  "eraser": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21\" /> <path d=\"m5.082 11.09 8.828 8.828\" /> </svg>",
+  "lasso": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M3.704 14.467a10 8 0 1 1 3.115 2.375\" /> <path d=\"M7 22a5 5 0 0 1-2-3.994\" /> <circle cx=\"5\" cy=\"16\" r=\"2\" /> </svg>",
+  "sticky-note": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z\" /> <path d=\"M15 3v5a1 1 0 0 0 1 1h5\" /> </svg>",
+  "underline": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M6 4v6a6 6 0 0 0 12 0V4\" /> <line x1=\"4\" x2=\"20\" y1=\"20\" y2=\"20\" /> </svg>",
+  "minus": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M5 12h14\" /> </svg>",
+  "square": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> </svg>",
+  "circle": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <circle cx=\"12\" cy=\"12\" r=\"10\" /> </svg>",
+  "plus": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M5 12h14\" /> <path d=\"M12 5v14\" /> </svg>",
+  "trash-2": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M10 11v6\" /> <path d=\"M14 11v6\" /> <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /> <path d=\"M3 6h18\" /> <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" /> </svg>",
+  "fingerprint": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\" /> <path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\" /> <path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\" /> <path d=\"M2 12a10 10 0 0 1 18-6\" /> <path d=\"M2 16h.01\" /> <path d=\"M21.8 16c.2-2 .131-5.354 0-6\" /> <path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\" /> <path d=\"M8.65 22c.21-.66.45-1.32.57-2\" /> <path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\" /> </svg>",
+  "undo-2": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M9 14 4 9l5-5\" /> <path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11\" /> </svg>",
+  "redo-2": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"m15 14 5-5-5-5\" /> <path d=\"M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13\" /> </svg>",
+  "check": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M20 6 9 17l-5-5\" /> </svg>",
+  "chevron-left": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"m15 18-6-6 6-6\" /> </svg>",
+  "chevron-right": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"m9 18 6-6-6-6\" /> </svg>",
+  "panel-left": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M9 3v18\" /> </svg>",
+  "search": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" /> </svg>",
+  "bookmark": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\" /> </svg>",
+  "pen-line": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M13 21h8\" /> <path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> </svg>",
+  "maximize": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M8 3H5a2 2 0 0 0-2 2v3\" /> <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" /> <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" /> <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" /> </svg>",
+  "minimize": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M8 3v3a2 2 0 0 1-2 2H3\" /> <path d=\"M21 8h-3a2 2 0 0 1-2-2V3\" /> <path d=\"M3 16h3a2 2 0 0 1 2 2v3\" /> <path d=\"M16 21v-3a2 2 0 0 1 2-2h3\" /> </svg>",
+  "ellipsis": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"19\" cy=\"12\" r=\"1\" /> <circle cx=\"5\" cy=\"12\" r=\"1\" /> </svg>",
+  "x": "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"> <path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" /> </svg>"
+};
+readerIcons['sliders-horizontal'] = '<svg aria-hidden="true" viewBox="0 0 24 24"> <path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /> </svg>';
