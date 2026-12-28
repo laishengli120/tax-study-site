@@ -340,7 +340,7 @@ function readerCommand(action,el) {
     case 'reader-copy': {
       const text=getSelection().toString().trim();
       if (!text) return showToast('轻点文字或长按选取后复制');
-      navigator.clipboard.writeText(text).then(()=>showToast('已复制'),readerFailure);
+      (window.studyPad?studyPad.copy(text):navigator.clipboard.writeText(text)).then(()=>showToast('已复制'),readerFailure);
       break;
     }
     case 'reader-end-select':

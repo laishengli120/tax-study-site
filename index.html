@@ -396,7 +396,9 @@ body.reader-open{overflow:hidden;}
 .r-heading{gap:5px}
 .r-group{justify-content:center}
 .r-btn,.rn-tools button,.rn-history button,.rne-actions button,.rn-size-btn,.r-outline-close,.r-immersive-tools button,.r-today-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-width:34px;padding:0 8px;flex:none;font-size:14px;line-height:1;font-weight:500;border-radius:5px;white-space:nowrap}
-.reader-overlay :is(.r-btn,.rn-tools button,.rn-history button,.rn-size-btn,.r-outline-close,.r-today-btn):enabled:hover{background:var(--paper-deep);color:var(--ink)}
+@media(hover:hover) and (pointer:fine){
+  .reader-overlay :is(.r-btn,.rn-tools button,.rn-history button,.rn-size-btn,.r-outline-close,.r-today-btn):enabled:hover{background:var(--paper-deep);color:var(--ink)}
+}
 .reader-overlay :is(.r-btn,.rn-tools button,.rn-size-btn).active{color:var(--pine);background:var(--green-soft)}
 .reader-overlay :is(.r-btn,.rn-tools button,.rn-history button,.rn-size-btn):enabled:active{background:var(--line)}
 .reader-overlay :is(.r-btn,.rn-tools button,.rn-history button,.r-immersive-tools button) svg{width:18px;height:18px}
@@ -566,7 +568,9 @@ body.reader-open{overflow:hidden;}
 .rn-colors,.rne-colors{gap:1px}
 .rn-swatch,.rne-swatch{display:grid;place-items:center;width:30px;height:34px;flex:none}
 .rn-swatch::before,.rne-swatch::before{content:"";width:19px;height:19px;border-radius:50%;border:0.5px solid rgba(0,0,0,.1);background:var(--sc)}
-:is(.rn-swatch,.rne-swatch):hover::before{outline:0.5px solid #8d8d8d;outline-offset:2px}
+@media(hover:hover) and (pointer:fine){
+  :is(.rn-swatch,.rne-swatch):hover::before{outline:0.5px solid #8d8d8d;outline-offset:2px}
+}
 :is(.rn-swatch,.rne-swatch).active::before{outline:0.5px solid var(--ink);outline-offset:2px}
 .rn-size-btn{min-width:30px;height:32px;padding:0}
 .rn-size-dot{border-radius:50%;background:currentColor}
@@ -17045,7 +17049,7 @@ function bookCardHTML(book) {
   const cls = ['book-card', rec ? (done ? 'done' : 'has-progress') : 'unread', missing ? 'missing' : ''].filter(Boolean).join(' ');
   let stateHTML;
   if (missing) {
-    stateHTML = `<span class="bs-loc">${rec ? '读到 P.'+Number(rec.page) : ''}</span><span class="bs-go">选择 PDF</span>`;
+    stateHTML = `<span class="bs-loc">${rec ? '读到 P.'+Number(rec.page) : ''}</span><span class="bs-go">${window.studyPad?'选择文件夹':'选择 PDF'}</span>`;
   } else if (rec) {
     stateHTML = `<span class="bs-loc">读到 <b>P.${rec.page}</b> / ${total}　${fmtPct(pct)}</span><span class="bs-go">${done ? '重新阅读' : '继续阅读'}</span>`;
   } else {
@@ -17072,6 +17076,13 @@ function readerAccessHTML() {
       <div class="reader-access-sub">已识别 ${n} / ${BOOKS.length} 本 PDF</div>`;
   }
   if (BookStore.importing) return `<span id="shelfCount" role="status">${BookStore.importing}</span>`;
+  if (window.studyPad) {
+    const count = BookStore.files.size;
+    return `<span class="reader-access">原文件 ${count} / ${BOOKS.length} 本</span>
+      <button class="btn btn-primary" data-action="reader-pick-folder">${count?'更换':'选择'}教材文件夹</button>
+      <button class="btn btn-soft" data-action="open-data">数据与备份</button>
+      <button class="btn btn-soft" data-action="shelf-manage">离线管理</button>`;
+  }
   const folder = 'webkitdirectory' in document.getElementById('bookFolder');
   return `<span id="shelfCount" class="reader-access">离线 ${BookStore.cached.size} / ${BOOKS.length} 本</span>
     ${folder ? '<button class="btn btn-primary" data-action="import-folder">导入文件夹</button>' : ''}
@@ -17190,6 +17201,11 @@ const BookStore = {
       }
       this.mode = 'picker';
       this.cached = new Set(await libraryRead('books'));
+      if (window.studyPad) {
+        await studyPad.connect(false).catch(readerFailure);
+        this.ready = true;
+        return;
+      }
       this.folderLoaded = this.cached.size > 0;
       this.ready = true;
       // 尝试恢复上次授权的文件夹句柄（Chrome / Edge）
@@ -17275,6 +17291,7 @@ function afterBookFolderLoaded() {
   if (getViewFromHash() === 'reader' && !R) render({ keepScroll: true });
 }
 async function pickReaderFolder() {
+  if (window.studyPad) return studyPad.connect(true);
   if (BookStore.mode === 'server') return true;
   if (typeof window.showDirectoryPicker === 'function') {
     try {
@@ -17327,6 +17344,7 @@ async function getBookSource(book) {
     }
     return { kind: 'url', url: entry.url, size: entry.size, name: book.file };
   }
+  if (window.studyPad && BookStore.files.has(book.file)) return {kind:'native',file:BookStore.files.get(book.file),name:book.file};
   if (BookStore.cached.has(book.file)) return {kind:'file', file:await libraryRead('books',book.file), name:book.file};
   if (BookStore.fileHandles.has(book.file)) {
     const fh = BookStore.fileHandles.get(book.file);
@@ -17706,7 +17724,11 @@ function readerOverlayHTML(book) {
         <div class="r-loading-extra" id="rLoadingExtra"></div>
       </div>
     </div>
-    <div class="r-note-bar hidden" id="rNoteBar" role="toolbar" aria-label="教材笔记工具"></div>
+    <div class="r-note-bar hidden" id="rNoteBar" role="toolbar" aria-label="教材笔记工具">
+      <div class="rn-tools">${Object.entries(inkTools).map(([id,[label,icon]])=>
+        readerButton('note-tool',label,icon,'',`data-tool="${id}"`)).join('')}</div>
+      <div class="rn-options"></div>
+    </div>
     <div class="r-immersive-tools no-print">
       ${readerButton('immersive-exit','退出沉浸模式','minimize','rImmersiveExit')}
     </div>
@@ -17832,6 +17854,11 @@ async function openReaderBook(bookId, opts) {
   if (typeof pdfjsLib === 'undefined') { showToast('PDF 阅读组件未加载，请刷新页面后重试'); return; }
   await BookStore.init();
   if (BookStore.mode !== 'server') {
+    if (window.studyPad && !BookStore.hasFile(book.file)) {
+      if (!await studyPad.connect(true).catch(readerFailure)) return;
+      if (getViewFromHash()==='reader') render({keepScroll:true});
+      if (!BookStore.hasFile(book.file)) return showToast('未找到 ' + book.file,5000);
+    }
     const has = BookStore.hasFile(book.file) || await BookStore.tryRestoreForOpen();
     if (!has || !BookStore.hasFile(book.file)) {
       BookStore.pendingBook = bookId;
@@ -19249,9 +19276,12 @@ function renderReaderNoteBar() {
   if (!bar) return;
   if (!R.noteMode) { bar.classList.add('hidden'); return; }
   const expanded = bar.querySelector('details')?.open;
-  const left = bar.querySelector('.rn-tools')?.scrollLeft || 0;
-  const focused = bar.contains(document.activeElement) ? document.activeElement : null;
-  bar.innerHTML = readerNoteBarHTML();
+  for (const button of bar.querySelectorAll('[data-tool]')) {
+    button.setAttribute('aria-pressed',button.dataset.tool===R.noteTool);
+  }
+  const options = bar.querySelector('.rn-options');
+  const focused = options.contains(document.activeElement) ? document.activeElement : null;
+  options.innerHTML = readerNoteBarHTML();
   if (expanded) bar.querySelector('details').open=true;
   if (focused) {
     const key = ['data-tool', 'data-c', 'data-i', 'data-action'].find(k => focused.hasAttribute(k));
@@ -19259,7 +19289,6 @@ function renderReaderNoteBar() {
     if (next) next.focus({preventScroll:true});
   }
   bar.classList.remove('hidden');
-  bar.querySelector('.rn-tools').scrollLeft = left;
   R.overlay.dataset.noteTool = R.noteTool || 'marker';
 }
 function toggleReaderNoteMode(force) {
@@ -21920,7 +21949,7 @@ function openDataModal() {
   const prog = computeProgress();
   const streak = computeStreak();
   const html = `
-    ${modalHead('学习数据与备份', '进度只存在当前浏览器，换设备或清缓存前记得导出。')}
+    ${modalHead('学习数据与备份', window.studyPad?'更换设备或卸载前，请先导出备份。':'进度只存在当前浏览器，换设备或清缓存前记得导出。')}
     <div class="data-stats">
       <div class="data-stat"><b>${fmtHours(prog.doneHours)}h</b><span>已完成学时</span></div>
       <div class="data-stat"><b>${prog.chapters.done}</b><span>完成章节</span></div>
@@ -21948,6 +21977,7 @@ function exportData() {
   };
   try {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    if (window.studyPad) return studyPad.save(blob,`轻一备考数据_${todayISO()}.json`).catch(readerFailure);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -22269,12 +22299,13 @@ function handleAction(action, el) {
       document.getElementById('bookFolder').click(); break;
     case 'import-books':
       BookStore.pendingBook = null;
+      if (modalOpen==='shelf') closeModal();
       document.getElementById('bookFiles').click(); break;
     case 'shelf-manage': manageShelf().catch(readerFailure); break;
     case 'remove-offline': removeBook(el.dataset.id).catch(readerFailure); break;
     case 'reader-pick-folder':
       closeModal();
-      pickFolderAndRender();
+      pickFolderAndRender().catch(readerFailure);
       break;
     default:
       if (typeof handleQuizAction === 'function' && handleQuizAction(action, el)) break;

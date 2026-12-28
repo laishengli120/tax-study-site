@@ -125,13 +125,14 @@ async function manageShelf() {
   // WebKit 的网站用量估算可能漏掉 IndexedDB 中的 PDF，只读 Blob 大小，不展开文件。
   const sizes = await Promise.all(books.map(async b => (await libraryRead('books',b.file)).size));
   const total = sizes.reduce((sum,size)=>sum+size,0);
-  const installed = !!navigator.serviceWorker?.controller && !!await caches.match(new URL('./',location.href));
+  const installed = !!window.studyPad || (!!navigator.serviceWorker?.controller && !!await caches.match(new URL('./',location.href)));
   modalOpen='shelf';
-  openModal(modalHead('离线管理', (installed ? '应用已缓存' : '应用尚未缓存') +
-    `　教材 ${mb(total)}` + (space?.quota ? `　网站配额 ${mb(space.quota)}` : '')) +
-    `<div class="offline-books">${books.map(b => `<div><span>${esc(b.file)}</span><button class="btn" data-action="remove-offline" data-id="${b.id}">移除</button></div>`).join('') || '用「导入 PDF」保存离线教材'}</div>
+  const status = window.studyPad ? `离线副本 ${mb(total)}` : (installed ? '应用已缓存' : '应用尚未缓存') +
+    `　教材 ${mb(total)}` + (space?.quota ? `　网站配额 ${mb(space.quota)}` : '');
+  openModal(modalHead('离线管理',status) +
+    `<div class="offline-books">${books.map(b => `<div><span>${esc(b.file)}</span><button class="btn" data-action="remove-offline" data-id="${b.id}">移除</button></div>`).join('') || (window.studyPad?'从文件夹读取教材无需导入副本':'用「导入 PDF」保存离线教材')}</div>
     <button class="btn btn-soft" data-action="export-data">备份进度与笔记</button>
-    <button class="btn btn-soft" data-action="reader-pick-folder">临时打开文件夹</button>`);
+    ${window.studyPad?'<button class="btn btn-soft" data-action="import-books">导入 PDF 副本</button>':'<button class="btn btn-soft" data-action="reader-pick-folder">临时打开文件夹</button>'}`);
 }
 
 async function removeBook(id) {
@@ -144,6 +145,7 @@ async function removeBook(id) {
 }
 
 function downloadReaderFile(blob, name) {
+  if (window.studyPad) return studyPad.save(blob,name);
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = name;
@@ -158,12 +160,13 @@ async function exportBook(merge) {
   if (r.exporting) return;
   r.exporting = true;
   try {
-    const file = r.source.kind === 'file' ? r.source.file : await (await fetch(r.source.url)).blob();
+    if (!merge && r.source.kind==='native') return await studyPad.original(r.book.file);
+    const file = r.source.kind === 'url' ? await (await fetch(r.source.url)).blob() : r.source.file;
     if (!merge) return downloadReaderFile(file, r.book.file);
     const pages = structuredClone(state.readerNotes[r.book.id]?.pages || {});
     if (!Object.keys(pages).length) return showToast('本书还没有批注');
     showToast('正在生成批注 PDF，请保持阅读器打开', 9000);
-    await import('./pdf-lib.min.js');
+    if (!window.PDFLib) await import('./pdf-lib.min.js');
     const doc = await PDFLib.PDFDocument.load(await file.arrayBuffer(), {updateMetadata:false});
     const canvas = document.createElement('canvas');
     for (const [n, items] of Object.entries(pages)) {
@@ -202,7 +205,7 @@ async function exportBook(merge) {
       if (!r.rendered.has(+n)) source.cleanup();
     }
     canvas.width = canvas.height = 0;
-    downloadReaderFile(new Blob([await doc.save()], {type:'application/pdf'}), r.book.file.replace(/\.pdf$/i,'-批注.pdf'));
+    await downloadReaderFile(new Blob([await doc.save()], {type:'application/pdf'}), r.book.file.replace(/\.pdf$/i,'-批注.pdf'));
     showToast('批注 PDF 已生成');
   } finally {
     r.exporting = false;

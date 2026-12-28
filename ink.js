@@ -22,8 +22,6 @@ function saveBrush() {
 }
 function readerNoteBarHTML() {
   const t = R.noteTool;
-  const toolButtons = Object.entries(inkTools).map(([id,[label,icon]])=>
-    readerButton('note-tool',label,icon,'',`data-tool="${id}" aria-pressed="${id===t}"`)).join('');
   const colors = (READER_NOTE_COLORS[t] || []).map((c,i)=>
     `<button aria-label="${(READER_NOTE_COLORS[t]===inkColors?['红色','黑色','蓝色','青色','紫色']:READER_LIGHT_COLOR_NAMES)[i]}" class="rn-swatch ${c===readerNoteCurrentColor()?'active':''}" data-action="reader-note-color" data-c="${c}" style="--sc:${c}"></button>`);
   let opts = '';
@@ -33,8 +31,7 @@ function readerNoteBarHTML() {
   }
   if (t==='eraser') opts = `<button class="r-btn" data-action="reader-erase-type">${readerPrefs.partial?'局部擦除':'整笔擦除'}</button>`;
   if (R.selection) opts = readerButton('lasso-minus','缩小选区','minus')+readerButton('lasso-plus','放大选区','plus')+readerButton('lasso-delete','删除选区','trash-2');
-  return `<div class="rn-tools">${toolButtons}</div>
-    <span class="rn-sep"></span><div class="brush-quick">${t==='lasso'||t==='eraser'?opts:colors.slice(0,3).join('')}</div>
+  return `<span class="rn-sep"></span><div class="brush-quick">${t==='lasso'||t==='eraser'?opts:colors.slice(0,3).join('')}</div>
     <details class="brush-picker"><summary aria-label="笔刷设置">${readerIcons['sliders-horizontal']}</summary><div class="brush-settings">
       <strong>${inkTools[t][0]}</strong><div>${colors.join('')}</div>${t==='lasso'||t==='eraser'?'':'<div>'+opts+'</div>'}
       <button class="r-btn" data-action="reader-finger" aria-pressed="${!!readerPrefs.finger}">手指书写</button></div>

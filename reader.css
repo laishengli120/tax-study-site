@@ -32,6 +32,12 @@
 #readerOverlay.immersive .r-note-bar{display:none}
 #readerOverlay .r-immersive-tools{top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));background:white;color:var(--ink);border:0.5px solid var(--line)}
 #readerOverlay .rn-tools{min-width:0;overflow-x:auto;scrollbar-width:none}
+#readerOverlay .rn-options{display:contents}
+#readerOverlay .r-note-bar{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#readerOverlay .r-note-bar button svg{pointer-events:none}
+@media(any-pointer:coarse){
+  #readerOverlay .r-note-bar button.r-btn:not([aria-pressed=true]){background:transparent}
+}
 .brush-picker summary{list-style:none}
 .brush-picker summary::-webkit-details-marker{display:none}
 #readerMenu,.brush-settings{position:absolute;z-index:35;right:max(8px,env(safe-area-inset-right));padding:10px;background:white;border-radius:10px;border:0.5px solid var(--line);box-shadow:0 6px 24px #00000018;width:min(304px,96vw);overflow:auto;max-height:calc(100dvh - 100px)}
